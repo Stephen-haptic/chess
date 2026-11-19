@@ -57,7 +57,9 @@ public class ServerFacade {
             return gson.fromJson(response.body(), responseType);
         }
         else {
-            throw new IOException("Request Failed");
+            throw new IOException(
+                    getErrorMessage(response.statusCode(), method, endpoint)
+            );
         }
     }
 
@@ -105,5 +107,42 @@ public class ServerFacade {
         JoinGameRequest joinGameRequest = new JoinGameRequest(playerColor, gameID);
 
         makeRequest("PUT", "/game", joinGameRequest, authToken, null);
+    }
+
+    private String getErrorMessage(int statusCode, String method, String endpoint) {
+        switch (statusCode) {
+            case 400:
+                if (endpoint.equals("/user")) {
+                    return "Please enter a valid username, password, and email.";
+                }
+                if (endpoint.equals("/game") && method.equals("POST")) {
+                    return "Please enter a valid game name.";
+                }
+                if (endpoint.equals("/game") && method.equals("PUT")) {
+                    return "Invalid game or player color. Please list the games and try again.";
+                }
+                return "Please check the information you entered and try again.";
+
+            case 401:
+                if (endpoint.equals("/session") && method.equals("POST")) {
+                    return "Incorrect username or password. Please try again.";
+                }
+                return "Your session is no longer valid. Please login again.";
+
+            case 403:
+                if (endpoint.equals("/user")) {
+                    return "That username is already taken. Please choose another.";
+                }
+                if (endpoint.equals("/game") && method.equals("PUT")) {
+                    return "That color is already taken. Please choose another color or game.";
+                }
+                return "You do not have permission to perform this action.";
+
+            case 500:
+                return "Something went wrong on the chess server. Please try again later.";
+
+            default:
+                return "Unable to complete your request. Please try again.";
+        }
     }
 }
