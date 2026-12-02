@@ -11,7 +11,10 @@ import handler.*;
 import io.javalin.*;
 import service.*;
 import io.javalin.json.JavalinGson;
+
+import java.nio.channels.WritableByteChannel;
 import java.util.Map;
+import websocket.WebSocketHandler;
 
 public class Server {
 
@@ -47,6 +50,7 @@ public class Server {
         ListGamesHandler listGamesHandler = new ListGamesHandler(listGamesService);
         JoinGameService joinGameService = new JoinGameService(authDAO, gameDAO);
         JoinGameHandler joinGameHandler = new JoinGameHandler(joinGameService);
+        WebSocketHandler webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
 
         // Register your endpoints and exception handlers here.
         javalin.exception(BadRequestException.class, (exception, context) -> {
@@ -60,6 +64,9 @@ public class Server {
         });
         javalin.exception(RuntimeException.class, (exception, context) -> {
             context.status(500).json(Map.of("message", "Error: Internal server error"));
+        });
+        javalin.ws("/ws", ws -> {
+            ws.onMessage(webSocketHandler::onMessage);
         });
 
         javalin.delete("/db", clearHandler::callClear);
