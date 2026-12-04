@@ -1,6 +1,7 @@
 package websocket;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonSyntaxException;
 import dataaccess.AuthDAO;
 import dataaccess.GameDAO;
 
@@ -30,11 +31,27 @@ public class WebSocketHandler {
 
     public void onMessage(WsMessageContext context)
             throws IOException {
-        UserGameCommand command = gson.fromJson(
-                context.message(), UserGameCommand.class);
+        UserGameCommand command;
+
+        try {
+            command = gson.fromJson(
+                    context.message(), UserGameCommand.class);
+        } catch (JsonSyntaxException e) {
+            connectionManager.send(context.session,
+                    new ErrorMessage("Invalid Json"));
+            return;
+        }
+
+        if (command == null || command.getCommandType() == null) {
+            connectionManager.send(context.session,
+                    new ErrorMessage("Invalid command"));
+            return;
+        }
 
         switch (command.getCommandType()) {
             case CONNECT -> connect(command, context.session);
+            default -> connectionManager.send(context.session,
+                    new ErrorMessage("Not a valid command"));
         }
     }
 
