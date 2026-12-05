@@ -53,6 +53,7 @@ public class WebSocketHandler {
                 case MAKE_MOVE -> makeMove(
                         gson.fromJson(context.message(), MakeMoveCommand.class),
                         context.session);
+                case LEAVE -> leave(command, context.session);
                 default -> connectionManager.send(context.session,
                         new ErrorMessage("Not a valid command"));
             }
@@ -252,6 +253,58 @@ public class WebSocketHandler {
                     null,
                     new NotificationMessage(statusMessage));
         }
+    }
 
+    private void leave(UserGameCommand command, Session session)
+            throws IOException {
+        if (!validateRequiredFields(command, session)) {
+            return;
+        }
+
+        AuthData authData = validateAuth(command, session);
+        if (authData == null) {
+            return;
+        }
+
+        GameData gameData = validateGame(command, session);
+        if (gameData == null) {
+            return;
+        }
+
+        if (!connectionManager.isConnected(
+                gameData.gameID(), authData.username(), session)) {
+            connectionManager.send(session,
+                    new ErrorMessage("Not connected to this game"));
+            return;
+        }
+
+        ChessGame.TeamColor playerColor =
+                getPlayerColor(authData.username(), gameData);
+
+        if (playerColor == ChessGame.TeamColor.WHITE) {
+            GameData updatedGame = new GameData(
+                    gameData.gameID(),
+                    null,
+                    gameData.blackUsername(),
+                    gameData.gameName(),
+                    gameData.game());
+            gameDAO.updateGame(updatedGame);
+        } else if (playerColor == ChessGame.TeamColor.BLACK) {
+            GameData updatedGame = new GameData(
+                    gameData.gameID(),
+                    gameData.whiteUsername(),
+                    null,
+                    gameData.gameName(),
+                    gameData.game());
+            gameDAO.updateGame(updatedGame);
+        }
+
+        connectionManager.remove(gameData.gameID(), session);
+        ServerMessage leaveMessage = new NotificationMessage(
+                authData.username() + " left the game");
+
+        connectionManager.broadcast(gameData.gameID(),
+                null,
+                leaveMessage);
     }
 }
