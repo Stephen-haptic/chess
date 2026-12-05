@@ -38,30 +38,27 @@ public class WebSocketHandler {
 
     public void onMessage(WsMessageContext context)
             throws IOException {
-        UserGameCommand command;
-
         try {
-            command = gson.fromJson(
+            UserGameCommand command = gson.fromJson(
                     context.message(), UserGameCommand.class);
+
+            if (command == null || command.getCommandType() == null) {
+                connectionManager.send(context.session,
+                        new ErrorMessage("Invalid command"));
+                return;
+            }
+
+            switch (command.getCommandType()) {
+                case CONNECT -> connect(command, context.session);
+                case MAKE_MOVE -> makeMove(
+                        gson.fromJson(context.message(), MakeMoveCommand.class),
+                        context.session);
+                default -> connectionManager.send(context.session,
+                        new ErrorMessage("Not a valid command"));
+            }
         } catch (JsonSyntaxException e) {
             connectionManager.send(context.session,
                     new ErrorMessage("Invalid Json"));
-            return;
-        }
-
-        if (command == null || command.getCommandType() == null) {
-            connectionManager.send(context.session,
-                    new ErrorMessage("Invalid command"));
-            return;
-        }
-
-        switch (command.getCommandType()) {
-            case CONNECT -> connect(command, context.session);
-            case MAKE_MOVE -> makeMove(
-                    gson.fromJson(context.message(), MakeMoveCommand.class),
-                    context.session);
-            default -> connectionManager.send(context.session,
-                    new ErrorMessage("Not a valid command"));
         }
     }
 
