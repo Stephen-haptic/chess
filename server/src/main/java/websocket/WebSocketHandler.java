@@ -54,6 +54,7 @@ public class WebSocketHandler {
                         gson.fromJson(context.message(), MakeMoveCommand.class),
                         context.session);
                 case LEAVE -> leave(command, context.session);
+                case RESIGN -> resign(command, context.session);
                 default -> connectionManager.send(context.session,
                         new ErrorMessage("Not a valid command"));
             }
@@ -306,5 +307,54 @@ public class WebSocketHandler {
         connectionManager.broadcast(gameData.gameID(),
                 null,
                 leaveMessage);
+    }
+
+    private void resign(UserGameCommand command, Session session)
+            throws IOException {
+        if (!validateRequiredFields(command, session)) {
+            return;
+        }
+
+        AuthData authData = validateAuth(command, session);
+        if (authData == null) {
+            return;
+        }
+
+        GameData gameData = validateGame(command, session);
+        if (gameData == null) {
+            return;
+        }
+
+        if (!connectionManager.isConnected(
+                gameData.gameID(), authData.username(), session)) {
+            connectionManager.send(session,
+                    new ErrorMessage("Not connected to this game"));
+            return;
+        }
+
+        ChessGame.TeamColor playerColor =
+                getPlayerColor(authData.username(), gameData);
+        if (playerColor == null) {
+            connectionManager.send(session,
+                    new ErrorMessage("Observers cannot resign"));
+            return;
+        }
+
+        ChessGame game = gameData.game();
+        if (game.isGameOver()) {
+            connectionManager.send(session,
+                    new ErrorMessage("Game is already over"));
+            return;
+        }
+
+        game.setGameOver(true);
+        gameDAO.updateGame(gameData);
+
+        ServerMessage resignMessage = new NotificationMessage(
+                authData.username() + " has resigned, game over");
+
+        connectionManager.broadcast(gameData.gameID(),
+                null,
+                resignMessage);
     }
 }
