@@ -5,14 +5,22 @@ import model.*;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.UnknownServiceException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpRequest.BodyPublishers;
 
+import websocket.WebSocketCommunicator;
+import websocket.ServerMessageObserver;
+import websocket.commands.UserGameCommand;
+import websocket.commands.MakeMoveCommand;
+import jakarta.websocket.DeploymentException;
+import chess.ChessMove;
+
 public class ServerFacade {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
-
+    private WebSocketCommunicator webSocket;
     private final String serverUrl;
     private final Gson gson = new Gson();
 
@@ -144,5 +152,54 @@ public class ServerFacade {
             default:
                 return "Unable to complete your request. Please try again.";
         }
+    }
+
+    public void connect(
+            String authToken,
+            int gameID,
+            ServerMessageObserver observer
+    ) throws DeploymentException, IOException {
+        webSocket = new WebSocketCommunicator(serverUrl, observer);
+        UserGameCommand command = new UserGameCommand(
+                UserGameCommand.CommandType.CONNECT,
+                authToken,
+                gameID);
+        sendCommand(command);
+    }
+
+    public void makeMove(String authToken, int gameID, ChessMove move)
+            throws IOException {
+        MakeMoveCommand command = new MakeMoveCommand(authToken, gameID, move);
+        sendCommand(command);
+    }
+
+    public void leave(String authToken, int gameID) throws IOException {
+        UserGameCommand command = new UserGameCommand(
+                UserGameCommand.CommandType.LEAVE,
+                authToken,
+                gameID);
+        sendCommand(command);
+    }
+
+    public void resign(String authToken, int gameID) throws IOException {
+        UserGameCommand command = new UserGameCommand(
+                UserGameCommand.CommandType.RESIGN,
+                authToken,
+                gameID);
+        sendCommand(command);
+    }
+
+    public void disconnect() throws IOException {
+        if (webSocket != null) {
+            webSocket.close();
+            webSocket = null;
+        }
+    }
+
+    private void sendCommand(UserGameCommand command) throws IOException {
+        if (webSocket == null) {
+            throw new IOException("No active connection");
+        }
+        webSocket.send(command);
     }
 }

@@ -72,7 +72,7 @@ public class WebSocketCommunicator extends Endpoint {
     }
 
     public void close() throws IOException {
-        if (session != null || session.isOpen()) {
+        if (session != null && session.isOpen()) {
             session.close();
         }
         session = null;
