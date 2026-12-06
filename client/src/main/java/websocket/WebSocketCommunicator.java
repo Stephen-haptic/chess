@@ -7,6 +7,7 @@ import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
+import websocket.commands.UserGameCommand;
 
 import java.net.URI;
 import java.io.IOException;
@@ -59,6 +60,22 @@ public class WebSocketCommunicator extends Endpoint {
             return;
         }
         observer.notify(serverMessage);
+    }
+
+    public void send(UserGameCommand command) throws IOException {
+        if (session == null || !session.isOpen()) {
+            throw new IOException("Session not available");
+        }
+
+        String commandJson = gson.toJson(command);
+        session.getBasicRemote().sendText(commandJson);
+    }
+
+    public void close() throws IOException {
+        if (session != null || session.isOpen()) {
+            session.close();
+        }
+        session = null;
     }
 
     @Override
