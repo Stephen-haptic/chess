@@ -84,6 +84,13 @@ public class GameplayUI implements ServerMessageObserver{
                 help();
                 return true;
 
+            case "redraw":
+                redraw();
+                return true;
+
+            case "leave":
+                return leave();
+
             default:
                 out.println("Unknown command. Type 'help' for available commands.");
                 return true;
@@ -108,5 +115,19 @@ public class GameplayUI implements ServerMessageObserver{
         boardUI.drawBoard(board, perspective);
     }
 
+    private boolean leave() {
+        try {
+            facade.leave(authData.authToken(), gameID);
+        } catch (IOException e) {
+            out.println("Failed to leave game: " + e.getMessage());
+            return true;
+        }
+        try {
+            facade.disconnect();
+        } catch (IOException e) {
+            out.println("Failed to disconnect: " + e.getMessage());
+        }
 
+        return false;
+    }
 }
