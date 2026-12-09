@@ -15,6 +15,7 @@ import websocket.messages.NotificationMessage;
 import websocket.messages.ErrorMessage;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Scanner;
 import java.util.concurrent.CountDownLatch;
@@ -132,6 +133,14 @@ public class GameplayUI implements ServerMessageObserver{
                 makeMove();
                 return true;
 
+            case "resign":
+                resign();
+                return true;
+
+            case "highlight":
+                highlight();
+                return true;
+
             default:
                 out.println("Unknown command. Type 'help' for available commands.");
                 return true;
@@ -224,6 +233,60 @@ public class GameplayUI implements ServerMessageObserver{
         } catch (IOException e) {
             out.println("Failed to make move: " + e.getMessage());
         }
+    }
+
+    private void resign() {
+        if (playerColor == null) {
+            out.println("Observers cannot resign");
+            return;
+        }
+        while (true) {
+            out.print("Are you sure you want to resign (yes/no): ");
+            String confirmation = scanner.nextLine()
+                    .trim().toLowerCase(Locale.ROOT);
+            switch (confirmation) {
+                case "yes":
+                case "y":
+                    try {
+                        facade.resign(authData.authToken(), gameID);
+                    } catch (IOException e) {
+                        out.println("Failed to resign: " + e.getMessage());
+                    }
+                    return;
+                case "no":
+                case "n":
+                    out.println("resignation canceled");
+                    return;
+                case "cancel":
+                    out.println("Resignation canceled");
+                    return;
+                default:
+                    out.println("Invalid response");
+            }
+        }
+    }
+
+    private void highlight() {
+        out.print("Piece Position: ");
+        ChessPosition position = parsePosition(scanner.nextLine());
+        if (position == null) {
+            return;
+        }
+
+        ChessGame currentGame = game;
+        ChessPiece piece = game.getBoard().getPiece(position);
+        if (piece == null) {
+            out.println("Not a moveable piece");
+            return;
+        }
+
+        Collection<ChessMove> legalMoves = currentGame.validMoves(position);
+
+        boardUI.drawBoard(
+                currentGame.getBoard(),
+                perspective,
+                position,
+                legalMoves);
     }
 
     private void printPrompt() {

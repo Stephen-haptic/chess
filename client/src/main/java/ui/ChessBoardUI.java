@@ -1,14 +1,24 @@
 package ui;
 
-import chess.ChessBoard;
-import chess.ChessPiece;
-import chess.ChessPosition;
-import chess.ChessGame;
+import chess.*;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 
 import static java.lang.System.out;
 
 public class ChessBoardUI {
-    public void drawBoard(ChessBoard board, ChessGame.TeamColor perspective) {
+    public void drawBoard(ChessBoard board,
+                          ChessGame.TeamColor perspective,
+                          ChessPosition selectedPosition,
+                          Collection<ChessMove> legalMoves) {
+        Set<ChessPosition> legalDestinations = new HashSet<>();
+
+        for (ChessMove move : legalMoves) {
+            legalDestinations.add(move.getEndPosition());
+        }
+
         boolean isWhite = perspective == ChessGame.TeamColor.WHITE;
 
         int rowStart = isWhite ? 8 : 1;
@@ -26,7 +36,11 @@ public class ChessBoardUI {
                 ChessPosition position = new ChessPosition(row, col);
                 ChessPiece piece = board.getPiece(position);
 
-                if ((row + col) % 2 == 0) {
+                if (position.equals(selectedPosition)) {
+                    out.print(EscapeSequences.SET_BG_COLOR_YELLOW);
+                } else if (legalDestinations.contains(position)) {
+                    out.print(EscapeSequences.SET_BG_COLOR_GREEN);
+                } else if ((row + col) % 2 == 0) {
                     out.print(EscapeSequences.SET_BG_COLOR_DARK_GREEN);
                 } else {
                     out.print(EscapeSequences.SET_BG_COLOR_WHITE);
@@ -52,6 +66,12 @@ public class ChessBoardUI {
         } else {
             out.println("   h   g   f   e   d   c   b   a");
         }
+    }
+
+    public void drawBoard(
+            ChessBoard board,
+            ChessGame.TeamColor perspective) {
+        drawBoard(board, perspective, null, Set.of());
     }
 
     private String getPieceSymbol(ChessPiece piece) {
