@@ -14,6 +14,8 @@ import websocket.messages.ErrorMessage;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static java.lang.System.out;
 
@@ -26,6 +28,7 @@ public class GameplayUI implements ServerMessageObserver{
     private final ChessGame.TeamColor perspective;
     private final ChessBoardUI boardUI;
     private volatile ChessGame game;
+    private final CountDownLatch initialBoardLatch = new CountDownLatch(1);
 
     public GameplayUI(
             ServerFacade facade,
@@ -48,17 +51,35 @@ public class GameplayUI implements ServerMessageObserver{
     public void notify(ServerMessage message) {
         switch (message.getServerMessageType()) {
             case LOAD_GAME -> {
+                boolean initialLoad = initialBoardLatch.getCount() > 0;
                 LoadGameMessage loadMessage = (LoadGameMessage) message;
                 this.game = loadMessage.getGame();
+
+                if (!initialLoad) {
+                    out.println();
+                }
                 redraw();
+                if (initialLoad) {
+                    initialBoardLatch.countDown();
+                } else {
+                    printPrompt();
+                }
             }
             case NOTIFICATION -> {
+                out.println();
                 NotificationMessage notificationMessage = (NotificationMessage) message;
                 System.out.println(notificationMessage.getMessage());
+                if (initialBoardLatch.getCount() == 0) {
+                    printPrompt();
+                }
             }
             case ERROR -> {
+                out.println();
                 ErrorMessage errorMessage = (ErrorMessage) message;
                 System.out.println(errorMessage.getErrorMessage());
+                if (initialBoardLatch.getCount() == 0) {
+                    printPrompt();
+                }
             }
         }
     }
@@ -69,10 +90,23 @@ public class GameplayUI implements ServerMessageObserver{
                 gameID,
                 this);
 
+        try {
+            if (!initialBoardLatch.await(5, TimeUnit.SECONDS)) {
+                out.println("Timed out waiting for game to load");
+                facade.disconnect();
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            out.println("Game run interrupted");
+            facade.disconnect();
+            return;
+        }
+
         boolean running = true;
 
         while (running) {
-            out.print("[GAME] >>> ");
+            printPrompt();
             String command = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
             running = handleCommand(command);
         }
@@ -129,5 +163,9 @@ public class GameplayUI implements ServerMessageObserver{
         }
 
         return false;
+    }
+
+    private void printPrompt() {
+        out.print("[GAME] >>> ");
     }
 }
