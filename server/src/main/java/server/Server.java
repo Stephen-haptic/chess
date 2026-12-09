@@ -12,7 +12,7 @@ import io.javalin.*;
 import service.*;
 import io.javalin.json.JavalinGson;
 
-import java.nio.channels.WritableByteChannel;
+import java.time.Duration;
 import java.util.Map;
 import websocket.WebSocketHandler;
 
@@ -66,6 +66,9 @@ public class Server {
             context.status(500).json(Map.of("message", "Error: Internal server error"));
         });
         javalin.ws("/ws", ws -> {
+            ws.onConnect(ctx -> {
+                ctx.session.setIdleTimeout(Duration.ZERO);
+            });
             ws.onMessage(webSocketHandler::onMessage);
         });
 

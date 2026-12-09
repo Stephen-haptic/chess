@@ -37,6 +37,10 @@ public class PreloginUI {
                 register();
                 return true;
 
+            case "clear":
+                clear();
+                return true;
+
             default:
                 out.println("Unknown command. Type 'help' for available commands.");
                 return true;
@@ -89,6 +93,26 @@ public class PreloginUI {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             out.println("Register interrupted");
+        }
+    }
+
+    private void clear() {
+        out.print("Clear the entire database? (yes/no): ");
+        String confirmation = scanner.nextLine().trim();
+
+        if (!confirmation.equalsIgnoreCase("yes")) {
+            out.println("Database clear cancelled.");
+            return;
+        }
+
+        try {
+            facade.clearDatabase();
+            out.println("Database cleared.");
+        } catch (IOException e) {
+            out.println("Database clear failed: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            out.println("Database clear interrupted");
         }
     }
 }

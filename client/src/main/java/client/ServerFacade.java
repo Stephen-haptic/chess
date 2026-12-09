@@ -167,6 +167,11 @@ public class ServerFacade {
         sendCommand(command);
     }
 
+    //Clear Database
+    public void clearDatabase() throws IOException, InterruptedException {
+        makeRequest("DELETE", "/db", null, null, null);
+    }
+
     public void makeMove(String authToken, int gameID, ChessMove move)
             throws IOException {
         MakeMoveCommand command = new MakeMoveCommand(authToken, gameID, move);
