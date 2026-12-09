@@ -2,6 +2,9 @@ package ui;
 
 import chess.ChessBoard;
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPosition;
+import chess.ChessPiece;
 import client.ServerFacade;
 import jakarta.websocket.DeploymentException;
 import model.AuthData;
@@ -125,6 +128,10 @@ public class GameplayUI implements ServerMessageObserver{
             case "leave":
                 return leave();
 
+            case "move":
+                makeMove();
+                return true;
+
             default:
                 out.println("Unknown command. Type 'help' for available commands.");
                 return true;
@@ -165,7 +172,128 @@ public class GameplayUI implements ServerMessageObserver{
         return false;
     }
 
+    private void makeMove() {
+        if (playerColor == null) {
+            out.println("Observers cannot make moves.");
+            return;
+        }
+
+        out.print("Starting position: ");
+        ChessPosition startPosition = parsePosition(scanner.nextLine());
+
+        if (startPosition == null) {
+            return;
+        }
+
+        out.print("Ending position: ");
+        ChessPosition endingPosition = parsePosition(scanner.nextLine());
+
+        if (endingPosition == null) {
+            return;
+        }
+
+        ChessPiece piece = game.getBoard().getPiece(startPosition);
+        if (piece == null) {
+            out.println("Not a moveable piece");
+            return;
+        }
+
+        if (piece.getTeamColor() != playerColor) {
+            out.println("You cannot move an opponent's piece");
+            return;
+        }
+
+        ChessPiece.PieceType promotionPiece = null;
+
+        if (requiresPromotion(piece, endingPosition)) {
+            promotionPiece = getPromotionPiece();
+
+            if (promotionPiece == null) {
+                out.println("Move cancelled.");
+                return;
+            }
+        }
+
+        ChessMove move = new ChessMove(
+                startPosition,
+                endingPosition,
+                promotionPiece);
+
+        try {
+            facade.makeMove(authData.authToken(), gameID, move);
+        } catch (IOException e) {
+            out.println("Failed to make move: " + e.getMessage());
+        }
+    }
+
     private void printPrompt() {
         out.print("[GAME] >>> ");
+    }
+
+    private ChessPosition parsePosition(String input) {
+        if (input == null) {
+            out.println("Not a valid position");
+            return null;
+        }
+
+        input = input.trim().toLowerCase(Locale.ROOT);
+
+        if (input.length() != 2) {
+            out.println("Not a valid position");
+            return null;
+        }
+
+        char file = input.charAt(0);
+        char rank = input.charAt(1);
+
+        if (file < 'a' || file > 'h'
+                || rank < '1' || rank > '8') {
+            out.println("Not a valid position");
+            return null;
+        }
+
+        int col = file - 'a' + 1;
+        int row = rank - '0';
+
+        return new ChessPosition(row, col);
+    }
+
+    private ChessPiece.PieceType getPromotionPiece() {
+        while (true) {
+            out.print("Promote to (queen, rook, bishop, knight): ");
+            String pieceType = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
+            switch (pieceType) {
+                case "queen":
+                    return ChessPiece.PieceType.QUEEN;
+
+                case "rook":
+                    return ChessPiece.PieceType.ROOK;
+
+                case "bishop":
+                    return ChessPiece.PieceType.BISHOP;
+
+                case "knight":
+                    return ChessPiece.PieceType.KNIGHT;
+
+                case "cancel":
+                    return null;
+
+                default:
+                    out.println("Not a valid promotion");
+            }
+        }
+    }
+
+    private boolean requiresPromotion(
+            ChessPiece piece, ChessPosition endingPosition) {
+
+        if (piece.getPieceType() != ChessPiece.PieceType.PAWN) {
+            return false;
+        }
+
+        return (piece.getTeamColor() == ChessGame.TeamColor.WHITE
+                && endingPosition.getRow() == 8)
+                || (piece.getTeamColor() == ChessGame.TeamColor.BLACK
+                && endingPosition.getRow() == 1);
     }
 }
