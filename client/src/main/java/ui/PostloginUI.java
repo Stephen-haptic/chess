@@ -1,6 +1,5 @@
 package ui;
 
-import chess.ChessBoard;
 import chess.ChessGame;
 import client.ServerFacade;
 import model.AuthData;
@@ -10,6 +9,7 @@ import model.ListGamesResult;
 import java.io.IOException;
 import java.util.List;
 import java.util.Scanner;
+import jakarta.websocket.DeploymentException;
 
 import static java.lang.System.out;
 
@@ -139,6 +139,7 @@ public class PostloginUI {
 
         boolean colorCorrect = false;
         String color = "";
+        ChessGame.TeamColor teamColor = null;
 
         int gameNumber = getGameNumber();
         if (gameNumber == -1) {
@@ -155,9 +156,11 @@ public class PostloginUI {
             if (color.equalsIgnoreCase("white") || color.equalsIgnoreCase("w")) {
                 color = "WHITE";
                 colorCorrect = true;
+                teamColor = ChessGame.TeamColor.WHITE;
             } else if (color.equalsIgnoreCase("black") || color.equalsIgnoreCase("b")) {
                 color = "BLACK";
                 colorCorrect = true;
+                teamColor = ChessGame.TeamColor.BLACK;
             } else {
                 out.println("Please enter WHITE or BLACK.");
             }
@@ -167,9 +170,10 @@ public class PostloginUI {
 
         try {
             facade.joinGame(color, gameID, authData.authToken());
-            displayBoard(ChessGame.TeamColor.valueOf(color));
             out.println("Successfully joined game " + gameNumber + " as " + color);
-        } catch (IOException e) {
+            GameplayUI gameplayUI = new GameplayUI(facade, scanner, authData, gameID, teamColor);
+            gameplayUI.run();
+        } catch (DeploymentException | IOException e) {
             out.println("Play game failed: " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -189,10 +193,14 @@ public class PostloginUI {
         }
 
         GameData selectedGame = games.get(gameNumber - 1);
-
         out.println("Observing: " + selectedGame.gameName());
+        GameplayUI gameplayUI = new GameplayUI(facade, scanner, authData, selectedGame.gameID(), null);
 
-        displayBoard(ChessGame.TeamColor.WHITE);
+        try {
+            gameplayUI.run();
+        } catch (DeploymentException | IOException e) {
+            out.println("Observe game failed: " + e.getMessage());
+        }
     }
 
     private int getGameNumber() {
@@ -221,12 +229,5 @@ public class PostloginUI {
 
             return gameNumber;
         }
-    }
-
-    private void displayBoard(ChessGame.TeamColor perspective) {
-        ChessBoard board = new ChessBoard();
-        board.resetBoard();
-        ChessBoardUI boardUI = new ChessBoardUI();
-        boardUI.drawBoard(board, perspective);
     }
 }
