@@ -120,17 +120,27 @@ public class WebSocketHandler {
         }
     }
 
-    private String checkGameStatus(ChessGame game) {
+    private String checkGameStatus(GameData gameData) {
+        ChessGame game = gameData.game();
         ChessGame.TeamColor playerColor = game.getTeamTurn();
+
+        String playerName = playerColor == ChessGame.TeamColor.WHITE
+                ? gameData.whiteUsername()
+                : gameData.blackUsername();
+
+        if (playerName == null) {
+            playerName = playerColor.toString();
+        }
+
         String response = null;
         if (game.isInCheckmate(playerColor)) {
             game.setGameOver(true);
-            response = playerColor + " is in checkmate";
+            response = playerName + " is in checkmate";
         } else if (game.isInStalemate(playerColor)) {
             game.setGameOver(true);
-            response = playerColor + " is in stalemate";
+            response = playerName + " is in stalemate";
         } else if (game.isInCheck(playerColor)) {
-            response = playerColor + " is in check";
+            response = playerName + " is in check";
         }
         return response;
     }
@@ -231,7 +241,7 @@ public class WebSocketHandler {
                     new ErrorMessage(e.getMessage()));
             return;
         }
-        String statusMessage = checkGameStatus(game);
+        String statusMessage = checkGameStatus(gameData);
         gameDAO.updateGame(gameData);
 
         connectionManager.broadcast(
